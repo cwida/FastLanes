@@ -38,6 +38,13 @@ Buf::Buf(const sz_t capacity)
 	init();
 }
 
+void Buf::SetSize(n_t size) {
+	if (size > Capacity()) {
+		throw std::length_error("buffer length exceeds capacity");
+	}
+	m_off = size;
+}
+
 void Buf::Rewind() {
 	/**/
 	this->Rewind(0);
@@ -190,7 +197,9 @@ void Buf::Resize(const sz_t new_sz) {
 	ExternalMemory::Copy(tmp_p, m_owned_p, m_capacity);
 
 	delete[] m_owned_p;
-	m_owned_p = tmp_p;
+	m_owned_p  = tmp_p;
+	m_active_p = tmp_p;
+	m_capacity = new_sz;
 }
 
 sz_t Buf::Size() const {

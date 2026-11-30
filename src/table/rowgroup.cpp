@@ -117,6 +117,8 @@ Rowgroup::Rowgroup(const RowgroupDescriptorT& footer, const Connection& connecti
 	init_logical_columns(footer.m_column_descriptors, internal_rowgroup);
 }
 
+Rowgroup::~Rowgroup() = default;
+
 up<Rowgroup> Rowgroup::Project(const vector<idx_t>& idxs, const Connection& connection) {
 	/**/
 	FLS_IMPLEMENT_THIS()

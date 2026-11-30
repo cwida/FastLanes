@@ -11,6 +11,7 @@
 #include "fls/common/status.hpp"
 #include "fls/footer/rowgroup_descriptor.hpp" // for Footer
 #include "fls/footer/table_descriptor.hpp"
+#include "fls/io/read_source.hpp"
 #include "fls/reader/column_view.hpp" //
 #include "fls/reader/rowgroup_reader.hpp"
 #include "fls/reader/rowgroup_view.hpp" //
@@ -20,6 +21,7 @@
 #include "fls/std/vector.hpp"     // for vector
 #include "fls/table/rowgroup.hpp" // for Rowgroup
 #include "fls/table/table.hpp"    // for Reader
+#include <optional>
 
 namespace fastlanes {
 /*--------------------------------------------------------------------------------------------------------------------*/
@@ -74,12 +76,14 @@ public:
 	Connection& read_json(const path& dir_path);
 	///! read a fls file return a reader
 	up<TableReader> read_fls(const path& file_path);
+	up<TableReader> read_fls(ReadSource source, std::optional<ReadSource> external_descriptor = {});
 	///!
 	Connection& spell();
 	///!
 	Connection& to_fls(const path& dir_path);
 	//
 	Status verify_fls(const path& file_path);
+	Status verify_fls(const ReadSource& source);
 
 	/**
 	 *

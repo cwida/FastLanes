@@ -221,6 +221,7 @@ public:
 public:
 	explicit Rowgroup(const RowgroupDescriptorT& rowgroup_footer, const Connection& connection);
 
+	~Rowgroup();
 	Rowgroup(const Rowgroup&)             = delete;
 	Rowgroup& operator=(const Rowgroup&)  = delete;
 	Rowgroup(const Rowgroup&&)            = delete;

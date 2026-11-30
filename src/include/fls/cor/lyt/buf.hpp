@@ -23,6 +23,8 @@ public:
 	[[nodiscard]] uint8_t* data() const;
 	/// size of buf
 	[[nodiscard]] n_t Size() const;
+	// Set the valid byte count without changing the active allocation.
+	void SetSize(n_t size);
 	/// give a span of {m_active_p, size}
 	[[nodiscard]] span<std::byte> Span() const;
 	//
