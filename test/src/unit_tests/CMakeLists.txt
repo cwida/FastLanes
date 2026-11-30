@@ -1,5 +1,12 @@
+# ────────────────────────────────────────────────────────
+# |                      FastLanes                       |
+# ────────────────────────────────────────────────────────
+# test/src/unit_tests/CMakeLists.txt
+# ────────────────────────────────────────────────────────
 add_executable(unit_test
         csv_parser_trailing_delimiter_test.cpp
+        alp_scratch_test.cpp
+        parallel_encoder_test.cpp
         csv_reader_test.cpp
         double_test.cpp
         json_test.cpp
@@ -17,6 +24,7 @@ target_link_libraries(unit_test
         PRIVATE
         gtest_main     # GoogleTest’s main first
         FastLanes      # your library second
+        fls_alp_primitive
         msvc_heap_guard
 )
 fls_msvc_test_setup(unit_test)
