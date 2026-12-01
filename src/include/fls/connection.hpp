@@ -9,7 +9,6 @@
 #include "fls/api/api.hpp"
 #include "fls/common/alias.hpp" // for up, idx_t
 #include "fls/common/status.hpp"
-#include "fls/encoder/encoding_options.hpp"
 #include "fls/footer/rowgroup_descriptor.hpp" // for Footer
 #include "fls/footer/table_descriptor.hpp"
 #include "fls/reader/column_view.hpp" //
@@ -78,9 +77,9 @@ public:
 	///!
 	Connection& spell();
 	///!
-	Connection&                        to_fls(const path& dir_path);
-	Connection&                        to_fls(const path& dir_path, const EncodingOptions& options);
-	[[nodiscard]] const EncodingStats& get_last_encoding_stats() const;
+	Connection& to_fls(const path& dir_path);
+	/// Encode with up to worker_count workers for this write. Zero is invalid.
+	Connection& to_fls(const path& dir_path, n_t worker_count);
 	//
 	Status verify_fls(const path& file_path);
 
@@ -133,7 +132,6 @@ private:
 	void write_footer(const path& dir_path) const;
 
 private:
-	EncodingStats        m_last_encoding_stats {};
 	up<Config>           m_config;
 	up<Table>            m_table;
 	up<TableDescriptorT> m_table_descriptor;

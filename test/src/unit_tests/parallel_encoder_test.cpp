@@ -6,7 +6,6 @@
 #include "fls/connection.hpp"
 #include "fls/encoder/encoder.hpp"
 #include "fls/table/rowgroup.hpp"
-#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -87,11 +86,11 @@ fastlanes::Config csv_config(bool inlined) {
 
 using Tokens = fastlanes::vector<fastlanes::OperatorToken>;
 
-fastlanes::EncodingStats write_csv(const CsvInput&               input,
-                                   const std::filesystem::path&  output,
-                                   std::optional<fastlanes::n_t> workers,
-                                   bool                          inlined,
-                                   const Tokens&                 schema = {}) {
+void write_csv(const CsvInput&               input,
+               const std::filesystem::path&  output,
+               std::optional<fastlanes::n_t> workers,
+               bool                          inlined,
+               const Tokens&                 schema = {}) {
 	std::filesystem::create_directories(output.parent_path());
 	fastlanes::Connection writer(csv_config(inlined));
 	writer.read_csv(input.directory);
@@ -99,7 +98,7 @@ fastlanes::EncodingStats write_csv(const CsvInput&               input,
 		writer.force_schema(schema);
 	}
 	if (workers) {
-		writer.to_fls(output, {*workers});
+		writer.to_fls(output, *workers);
 	} else {
 		writer.to_fls(output);
 	}
@@ -108,6 +107,7 @@ fastlanes::EncodingStats write_csv(const CsvInput&               input,
 	auto                  decoded    = reader.read_fls(output)->materialize();
 	const auto            comparison = writer.get_table() == *decoded;
 	EXPECT_TRUE(comparison.is_equal) << comparison.description;
+	ASSERT_EQ(decoded->m_rowgroups.size(), input.row_count / fastlanes::CFG::VEC_SZ);
 	size_t offset = 0;
 	for (const auto& group : decoded->m_rowgroups) {
 		EXPECT_EQ(group->n_tup, fastlanes::CFG::VEC_SZ);
@@ -118,7 +118,6 @@ fastlanes::EncodingStats write_csv(const CsvInput&               input,
 		offset += group->n_tup;
 	}
 	EXPECT_EQ(offset, input.row_count);
-	return writer.get_last_encoding_stats();
 }
 
 TEST(ParallelEncoder, DefaultWizardPreservesOrderAndSerialFileBytes) {
@@ -127,12 +126,10 @@ TEST(ParallelEncoder, DefaultWizardPreservesOrderAndSerialFileBytes) {
 	for (bool inlined : {false, true}) {
 		const auto root   = temp.path / (inlined ? "inline" : "external");
 		const auto serial = root / "serial" / "data.fls";
-		EXPECT_EQ(write_csv(input, serial, std::nullopt, inlined).effective_worker_count, 1U);
+		write_csv(input, serial, std::nullopt, inlined);
 		for (fastlanes::n_t workers : {1U, 2U, 3U, 9U}) {
 			const auto output = root / std::to_string(workers) / "data.fls";
-			const auto stats  = write_csv(input, output, workers, inlined);
-			EXPECT_EQ(stats.effective_worker_count, std::min<fastlanes::n_t>(workers, 5));
-			EXPECT_EQ(stats.encoded_rowgroups, 5U);
+			write_csv(input, output, workers, inlined);
 			EXPECT_EQ(read_bytes(output), read_bytes(serial));
 			if (!inlined) {
 				EXPECT_EQ(read_bytes(output.parent_path() / "table_descriptor.fbb"),
@@ -156,15 +153,14 @@ TEST(ParallelEncoder, MixedColumnsAndConcurrentAlpMatchSerialAcrossRuns) {
 	}
 }
 
-TEST(ParallelEncoder, EmptyAndSingleGroupLimitActiveWorkers) {
+TEST(ParallelEncoder, EmptyAndSingleGroupMatchSerialWithExcessWorkers) {
 	for (size_t groups : {0U, 1U}) {
 		TemporaryDirectory temp("parallel_csv_small");
 		CsvInput           input(temp.path, groups * fastlanes::CFG::VEC_SZ);
 		const auto         serial   = temp.path / "serial" / "data.fls";
 		const auto         parallel = temp.path / "parallel" / "data.fls";
 		write_csv(input, serial, 1, true);
-		const auto stats = write_csv(input, parallel, 8, true);
-		EXPECT_EQ(stats.effective_worker_count, groups);
+		write_csv(input, parallel, 8, true);
 		EXPECT_EQ(read_bytes(parallel), read_bytes(serial));
 	}
 }
@@ -172,7 +168,7 @@ TEST(ParallelEncoder, EmptyAndSingleGroupLimitActiveWorkers) {
 TEST(ParallelEncoder, ZeroWorkersFailsBeforeCheckingInputOrOpeningOutput) {
 	TemporaryDirectory    temp("parallel_invalid");
 	fastlanes::Connection connection;
-	EXPECT_THROW(connection.to_fls(temp.path / "invalid.fls", {0}), std::invalid_argument);
+	EXPECT_THROW(connection.to_fls(temp.path / "invalid.fls", 0), std::invalid_argument);
 	EXPECT_TRUE(std::filesystem::is_empty(temp.path));
 }
 
@@ -181,10 +177,10 @@ TEST(ParallelEncoder, WorkerAndOutputErrorsJoinAllLanes) {
 	CsvInput              input(temp.path, 4 * fastlanes::CFG::VEC_SZ);
 	fastlanes::Connection invalid(csv_config(true));
 	invalid.read_csv(input.directory).force_schema({fastlanes::OperatorToken::INVALID});
-	EXPECT_THROW(invalid.to_fls(temp.path / "invalid.fls", {2}), std::exception);
+	EXPECT_THROW(invalid.to_fls(temp.path / "invalid.fls", 2), std::exception);
 	fastlanes::Connection prepared(csv_config(true));
 	prepared.read_csv(input.directory).to_fls(temp.path / "prepared.fls");
-	EXPECT_THROW(static_cast<void>(fastlanes::Encoder::encode(prepared, temp.path, {2})), std::runtime_error);
+	EXPECT_THROW(fastlanes::Encoder::encode(prepared, temp.path, 2), std::runtime_error);
 }
 
 } // namespace

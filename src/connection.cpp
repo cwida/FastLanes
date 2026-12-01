@@ -5,10 +5,9 @@
 // ────────────────────────────────────────────────────────
 #include "fls/connection.hpp" // for Connection
 #include "fls/cfg/cfg.hpp"
-#include "fls/common/alias.hpp"    // for make_unique<>, n_t, idx_t, fls_bool, FLS_TRUE
-#include "fls/common/status.hpp"   // for Status
-#include "fls/encoder/encoder.hpp" // for Encoder
-#include "fls/encoder/encoding_options.hpp"
+#include "fls/common/alias.hpp"     // for make_unique<>, n_t, idx_t, fls_bool, FLS_TRUE
+#include "fls/common/status.hpp"    // for Status
+#include "fls/encoder/encoder.hpp"  // for Encoder
 #include "fls/file/file_footer.hpp" // for FileFooter
 #include "fls/file/file_header.hpp" // for FileHeader
 #include "fls/flatbuffers/flatbuffers.hpp"
@@ -25,8 +24,7 @@
 #include "fls/table/table.hpp"         // for Table
 #include "fls/wizard/wizard.hpp"       // for Wizard
 #include <algorithm>                   // for std::ranges::none_of
-#include <chrono>
-#include <cstdint> // for uint64_t
+#include <cstdint>                     // for uint64_t
 #include <filesystem>
 #include <memory>    // for std::make_unique, unique_ptr
 #include <stdexcept> // for std::runtime_error
@@ -109,18 +107,13 @@ Connection& Connection::spell() {
 }
 
 Connection& Connection::to_fls(const path& file_path) {
-	return to_fls(file_path, EncodingOptions {});
+	return to_fls(file_path, 1);
 }
 
-const EncodingStats& Connection::get_last_encoding_stats() const {
-	return m_last_encoding_stats;
-}
-
-Connection& Connection::to_fls(const path& file_path, const EncodingOptions& options) {
-	if (options.worker_count == 0) {
+Connection& Connection::to_fls(const path& file_path, n_t worker_count) {
+	if (worker_count == 0) {
 		throw std::invalid_argument("worker_count must be positive");
 	}
-	const auto start = std::chrono::steady_clock::now();
 	if (exists(file_path)) {
 		throw std::runtime_error("Fastlanes file already exists at: " + file_path.string());
 	}
@@ -137,13 +130,10 @@ Connection& Connection::to_fls(const path& file_path, const EncodingOptions& opt
 		spell();
 	}
 
-	const auto prepared = std::chrono::steady_clock::now();
 	FileHeader::Write(*this, file_path);
 
 	// encode
-	const auto encode_start = std::chrono::steady_clock::now();
-	auto       stats        = Encoder::encode(*this, file_path, options);
-	const auto encoded      = std::chrono::steady_clock::now();
+	Encoder::encode(*this, file_path, worker_count);
 
 	if (m_config->enable_verbose) {
 		fs::path json_file = file_path;
@@ -153,11 +143,6 @@ Connection& Connection::to_fls(const path& file_path, const EncodingOptions& opt
 
 	// write the footer
 	write_footer(file_path);
-	const auto end                  = std::chrono::steady_clock::now();
-	stats.preparation_wall_seconds  = std::chrono::duration<double>(prepared - start).count();
-	stats.encoding_wall_seconds     = std::chrono::duration<double>(encoded - encode_start).count();
-	stats.finalization_wall_seconds = std::chrono::duration<double>(end - encoded).count();
-	m_last_encoding_stats           = stats;
 
 	return *this;
 }

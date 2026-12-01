@@ -7,7 +7,6 @@
 #include "fls/common/alias.hpp"                   // for up, n_t
 #include "fls/connection.hpp"                     // for Connection
 #include "fls/cor/lyt/buf.hpp"                    // for Buf
-#include "fls/encoder/encoding_options.hpp"       // for EncodingOptions, EncodingStats
 #include "fls/expression/expression_executor.hpp" // for ExprExecutor
 #include "fls/expression/interpreter.hpp"         // for Interpreter
 #include "fls/expression/physical_expression.hpp" // for PhysicalExpr
@@ -141,28 +140,27 @@ void encode_ordered(const RowgroupPayload& rowgroups, io& file, n_t workers, n_t
 
 } // namespace
 
-void Encoder::encode(const Connection& connection, const path& path) {
-	(void)encode(connection, path, {});
+void Encoder::encode(const Connection& connection, const path& file_path) {
+	encode(connection, file_path, 1);
 }
 
-EncodingStats Encoder::encode(const Connection& connection, const path& file_path, const EncodingOptions& options) {
-	if (options.worker_count == 0) {
+void Encoder::encode(const Connection& connection, const path& file_path, n_t worker_count) {
+	if (worker_count == 0) {
 		throw std::invalid_argument("worker_count must be positive");
 	}
-	const auto&   table      = *connection.m_table;
-	auto&         descriptor = *connection.m_table_descriptor;
-	EncodingStats stats;
-	stats.encoded_rowgroups      = table.get_n_rowgroups();
-	stats.effective_worker_count = std::min(options.worker_count, stats.encoded_rowgroups);
-	io  output                   = make_unique<File>(file_path);
-	n_t offset                   = sizeof(FileHeader);
+	const auto& table          = *connection.m_table;
+	auto&       descriptor     = *connection.m_table_descriptor;
+	const auto  rowgroup_count = table.get_n_rowgroups();
+	const auto  workers        = std::min(worker_count, rowgroup_count);
+	io          output         = make_unique<File>(file_path);
+	n_t         offset         = sizeof(FileHeader);
 
 	const RowgroupPayload rowgroups {table, descriptor};
-	if (stats.effective_worker_count > 1) {
-		encode_ordered(rowgroups, output, stats.effective_worker_count, offset);
-	} else if (stats.encoded_rowgroups != 0) {
+	if (workers > 1) {
+		encode_ordered(rowgroups, output, workers, offset);
+	} else if (rowgroup_count != 0) {
 		Buf payload;
-		for (n_t i = 0; i < stats.encoded_rowgroups; ++i) {
+		for (n_t i = 0; i < rowgroup_count; ++i) {
 			auto& group = *descriptor.m_rowgroup_descriptors[i];
 			rowgroups.encode(i, payload);
 			append_rowgroup(output, payload, group, offset);
@@ -170,6 +168,5 @@ EncodingStats Encoder::encode(const Connection& connection, const path& file_pat
 		}
 	}
 	descriptor.m_table_binary_size = offset;
-	return stats;
 }
 } // namespace fastlanes
