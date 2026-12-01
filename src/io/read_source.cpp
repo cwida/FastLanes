@@ -67,33 +67,4 @@ void ReadSource::ReadRange(Buf& dst, n_t offset, n_t size) const {
 	dst.SetSize(size);
 }
 
-void ReadSource::ReadRanges(std::span<const RangeReadTarget> targets) const {
-	const auto available = Size();
-	for (const auto& target : targets) {
-		check_range(target.offset, target.size, available);
-		if (target.scatter.empty()) {
-			read_unchecked(target.data, target.offset, target.size);
-			continue;
-		}
-		n_t remaining = target.size;
-		for (const auto& part : target.scatter) {
-			if (!part.data || part.size == 0 || part.size > remaining) {
-				throw std::invalid_argument("invalid scatter destination");
-			}
-			remaining -= part.size;
-		}
-		if (remaining != 0) {
-			throw std::invalid_argument("scatter size mismatch");
-		}
-		if (auto file = std::get_if<File*>(&m_source)) {
-			(*file)->ReadScatterUnchecked(target.scatter, target.offset);
-		} else {
-			auto offset = target.offset;
-			for (const auto& part : target.scatter) {
-				read_unchecked(part.data, offset, part.size);
-				offset += part.size;
-			}
-		}
-	}
-}
 } // namespace fastlanes

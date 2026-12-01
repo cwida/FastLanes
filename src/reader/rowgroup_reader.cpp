@@ -38,12 +38,10 @@ RowgroupReader::RowgroupReader(const path&               file_path,
 	initialize(file);
 }
 
-RowgroupReader::RowgroupReader(const ReadSource&               source,
-                               const RowgroupDescriptor&       rowgroup_descriptor,
-                               Connection&                     connection,
-                               sp<const TableDescriptorHandle> owner)
-    : m_descriptor_owner(std::move(owner))
-    , m_connection(connection)
+RowgroupReader::RowgroupReader(const ReadSource&         source,
+                               const RowgroupDescriptor& rowgroup_descriptor,
+                               Connection&               connection)
+    : m_connection(connection)
     , m_rowgroup_descriptor(rowgroup_descriptor) {
 	initialize(source);
 }

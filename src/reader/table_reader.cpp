@@ -31,11 +31,16 @@ up<RowgroupReader> TableReader::get_rowgroup_reader(const n_t rowgroup_idx) cons
 	const TableDescriptor* td     = m_table_descriptor_handle->Get();
 	const auto             fb_idx = static_cast<flatbuffers::uoffset_t>(rowgroup_idx);
 	const auto*            rg     = td->m_rowgroup_descriptors()->Get(fb_idx); // pointer to RowgroupDescriptor (table)
+	const auto             make_child = [&](const ReadSource& source) {
+        auto child                = make_unique<RowgroupReader>(source, *rg, m_connection);
+        child->m_descriptor_owner = m_table_descriptor_handle;
+        return child;
+	};
 	if (const auto* file_path = std::get_if<path>(&m_input)) {
 		File file(*file_path);
-		return make_unique<RowgroupReader>(ReadSource(file), *rg, m_connection, m_table_descriptor_handle);
+		return make_child(file);
 	}
-	return make_unique<RowgroupReader>(std::get<ReadSource>(m_input), *rg, m_connection, m_table_descriptor_handle);
+	return make_child(std::get<ReadSource>(m_input));
 }
 
 up<Table> TableReader::materialize() const {

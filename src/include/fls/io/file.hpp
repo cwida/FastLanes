@@ -8,7 +8,6 @@
 
 #include "fls/api/api.hpp"
 #include "fls/common/common.hpp"
-#include "fls/io/read_source.hpp"
 #include "fls/std/filesystem.hpp"
 #include "fls/std/string.hpp"
 #include <mutex>
@@ -18,6 +17,21 @@ namespace fastlanes {
 /*--------------------------------------------------------------------------------------------------------------------*/
 class Buf;
 /*--------------------------------------------------------------------------------------------------------------------*/
+
+struct FileScatterReadTarget {
+	void* data = nullptr;
+	n_t   size = 0;
+};
+
+// One destination/file-offset pair for a discontiguous batched read. Unlike
+// FileScatterReadTarget, adjacent entries do not imply contiguous source
+// bytes.
+struct FileRangeReadTarget {
+	void*                                  data   = nullptr;
+	n_t                                    offset = 0;
+	n_t                                    size   = 0;
+	std::span<const FileScatterReadTarget> scatter {};
+};
 
 class FLS_API File {
 public:

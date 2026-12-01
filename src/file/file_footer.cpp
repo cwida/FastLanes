@@ -27,10 +27,6 @@ Status FileFooter::Load(FileFooter& file_footer, const path& file_path) {
 	return Load(file_footer, file);
 }
 
-Status FileFooter::Load(FileFooter& value, File& file) {
-	return Load(value, ReadSource(file));
-}
-
 Status FileFooter::Load(FileFooter& file_footer, const ReadSource& source) {
 	const auto file_size = source.Size();
 	if (file_size < sizeof(FileHeader) + sizeof(FileFooter)) {

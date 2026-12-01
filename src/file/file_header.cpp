@@ -32,10 +32,6 @@ Status FileHeader::Load(FileHeader& file_header, const path& file_path) {
 	return Load(file_header, file);
 }
 
-Status FileHeader::Load(FileHeader& value, File& file) {
-	return Load(value, ReadSource(file));
-}
-
 Status FileHeader::Load(FileHeader& file_header, const ReadSource& source) {
 	if (const auto file_size = source.Size(); file_size < sizeof(FileHeader) + sizeof(FileFooter)) {
 		return Status::Error(Status::ErrorCode::ERR_1_SMALL_FILE_SIZE);

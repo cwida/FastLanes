@@ -4,7 +4,6 @@
 // src/footer/table_descriptor.cpp
 // ────────────────────────────────────────────────────────
 #include "fls/footer/table_descriptor.hpp"
-#include "flatbuffers/base.h"
 #include "flatbuffers/flatbuffer_builder.h"
 #include "flatbuffers/verifier.h" // flatbuffers::Verifier
 #include "fls/common/alias.hpp"
@@ -15,33 +14,15 @@
 #include "fls/std/filesystem.hpp"
 #include "fls/std/vector.hpp"
 #include "fls/table/table.hpp"
-#include <algorithm>
 #include <cstddef> // std::size_t
 #include <cstdint> // uint8_t
 #include <cstring> // std::memcpy
-#include <limits>
-#include <memory> // std::shared_ptr, std::make_shared
+#include <memory>  // std::shared_ptr, std::make_shared
 #include <stdexcept>
 #include <utility> // std::move
 #include <vector>
 
 namespace fastlanes {
-
-namespace {
-
-flatbuffers::Verifier::Options table_descriptor_verifier_options(const std::size_t byte_size) {
-	flatbuffers::Verifier::Options options;
-	// Large shards contain many small expression tables per (rowgroup, column). The fixed one-million-table default
-	// rejects a valid descriptor before finding any malformed byte. No valid table can consume fewer than one byte, so
-	// using the buffer size as the ceiling keeps verification finite and input-size-proportional while allowing the
-	// rowgroup index to scale.
-	const auto table_budget = std::max<std::size_t>(options.max_tables, byte_size);
-	options.max_tables      = static_cast<flatbuffers::uoffset_t>(
-        std::min<std::size_t>(table_budget, std::numeric_limits<flatbuffers::uoffset_t>::max()));
-	return options;
-}
-
-} // namespace
 
 const TableDescriptor& get_table_descriptor(const uint8_t* data, std::size_t size) {
 	if (!data || size == 0) {
@@ -49,7 +30,7 @@ const TableDescriptor& get_table_descriptor(const uint8_t* data, std::size_t siz
 	}
 #if defined(DEBUG)
 	{
-		flatbuffers::Verifier v(data, size, table_descriptor_verifier_options(size));
+		flatbuffers::Verifier v(data, size);
 		if (!VerifyTableDescriptorBuffer(v)) {
 			throw std::runtime_error("get_table_descriptor: invalid TableDescriptor FlatBuffer");
 		}
@@ -109,13 +90,13 @@ const TableDescriptor* TableDescriptorHandle::MakePtr(const std::shared_ptr<vect
 
 #if defined(DEBUG)
 	(void)verify; // always verify in DEBUG
-	flatbuffers::Verifier v(data, sz, table_descriptor_verifier_options(sz));
+	flatbuffers::Verifier v(data, sz);
 	if (!VerifyTableDescriptorBuffer(v)) {
 		throw std::runtime_error("TableDescriptorHandle: verification failed (DEBUG)");
 	}
 #else
 	if (verify) {
-		flatbuffers::Verifier v(data, sz, table_descriptor_verifier_options(sz));
+		flatbuffers::Verifier v(data, sz);
 		if (!VerifyTableDescriptorBuffer(v)) {
 			throw std::runtime_error("TableDescriptorHandle: verification failed");
 		}
@@ -136,20 +117,12 @@ TableDescriptorHandle TableDescriptorHandle::FromFile(const path& file_path, boo
 	return FromSource(file, verify);
 }
 
-TableDescriptorHandle TableDescriptorHandle::FromFile(File& file, bool verify) {
-	return FromSource(file, verify);
-}
-
 TableDescriptorHandle TableDescriptorHandle::FromSource(const ReadSource& source, bool verify) {
 	return FromBytes(read_file_bytes(source), verify);
 }
 
 TableDescriptorHandle TableDescriptorHandle::FromFileSlice(const path& file_path, n_t offset, n_t size, bool verify) {
 	File file(file_path);
-	return FromSourceSlice(file, offset, size, verify);
-}
-
-TableDescriptorHandle TableDescriptorHandle::FromFileSlice(File& file, n_t offset, n_t size, bool verify) {
 	return FromSourceSlice(file, offset, size, verify);
 }
 

@@ -21,7 +21,7 @@
 
 namespace fastlanes {
 
-TEST(ReadSourceTest, FileAndMemoryShareRangeAndScatterContract) {
+TEST(ReadSourceTest, FileAndMemoryShareCheckedRangeContract) {
 	const path    filename(test_dataset::VALID_FLS);
 	std::ifstream stream(filename, std::ios::binary);
 	ASSERT_TRUE(stream);
@@ -83,19 +83,6 @@ TEST(ReadSourceTest, FileAndMemoryShareRangeAndScatterContract) {
 		EXPECT_THROW(source.ReadRange(borrowed, 0, 5), std::runtime_error);
 		EXPECT_EQ(guards.front(), 9U);
 		EXPECT_EQ(guards.back(), 7U);
-		char                             direct {}, last {};
-		std::array<char, 2>              first {};
-		std::array<ScatterReadTarget, 2> scatter {{{first.data(), first.size()}, {&last, 1}}};
-		std::array<RangeReadTarget, 2>   ranges {{{&direct, 8, 1}, {nullptr, 0, 3, scatter}}};
-		source.ReadRanges(ranges);
-		EXPECT_EQ(direct, bytes[8]);
-		EXPECT_EQ(first[0], bytes[0]);
-		EXPECT_EQ(first[1], bytes[1]);
-		EXPECT_EQ(last, bytes[2]);
-		ranges[1].size = 4;
-		EXPECT_THROW(source.ReadRanges(ranges), std::invalid_argument);
-		ranges[1].offset = source.Size();
-		EXPECT_THROW(source.ReadRanges(ranges), std::runtime_error);
 	}
 }
 
@@ -124,7 +111,19 @@ TEST(ReadSourceTest, SizeGrowthPartialEofAndSharedPositionalReads) {
 	for (size_t i = 0; i < data.size(); ++i)
 		data[i] = static_cast<char>(i % 251);
 	std::ofstream(name, std::ios::binary).write(data.data(), 1024);
-	File file(name);
+	File                                 file(name);
+	char                                 direct {}, last {};
+	std::array<char, 2>                  first {};
+	std::array<FileScatterReadTarget, 2> scatter {{{first.data(), first.size()}, {&last, 1}}};
+	std::array<FileRangeReadTarget, 2>   ranges {{{&direct, 8, 1}, {nullptr, 0, 3, scatter}}};
+	file.ReadRangesUnchecked(ranges);
+	EXPECT_EQ(direct, data[8]);
+	EXPECT_EQ(first[0], data[0]);
+	EXPECT_EQ(first[1], data[1]);
+	EXPECT_EQ(last, data[2]);
+	ranges[1].size = 4;
+	EXPECT_THROW(file.ReadRangesUnchecked(ranges), std::invalid_argument);
+
 	ASSERT_EQ(file.Size(), 1024U);
 	std::array<char, 4>                      tail {0, 0, 7, 8};
 	const std::array<FileRangeReadTarget, 1> end {{{tail.data(), 1022, 4}}};

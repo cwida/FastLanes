@@ -26,13 +26,8 @@ class FLS_API RowgroupReader {
 public:
 	explicit RowgroupReader(const path& file_path, const RowgroupDescriptor& rowgroup_descriptor, Connection& fls);
 
-	// Copies its payload synchronously. A child from TableReader owns a descriptor
-	// reference and may outlive its parent. Direct callers without an owner keep
-	// the descriptor alive. In both cases the connection is borrowed.
-	RowgroupReader(const ReadSource&               source,
-	               const RowgroupDescriptor&       descriptor,
-	               Connection&                     fls,
-	               sp<const TableDescriptorHandle> owner = {});
+	// Copies the payload. Direct callers keep the descriptor and connection alive.
+	RowgroupReader(const ReadSource& source, const RowgroupDescriptor& descriptor, Connection& fls);
 
 	~RowgroupReader();
 	RowgroupReader(const RowgroupReader&)            = delete;
@@ -59,6 +54,7 @@ public:
 	vector<sp<PhysicalExpr>> m_expressions;
 
 private:
+	friend class TableReader;
 	void                            initialize(const ReadSource& source);
 	sp<const TableDescriptorHandle> m_descriptor_owner;
 	Connection&                     m_connection;

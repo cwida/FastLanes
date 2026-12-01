@@ -16,25 +16,6 @@ namespace fastlanes {
 class Buf;
 class File;
 class ExternalMemory;
-struct FileScatterReadTarget {
-	void* data = nullptr;
-	n_t   size = 0;
-};
-
-using ScatterReadTarget = FileScatterReadTarget;
-
-// One destination/file-offset pair for a discontiguous batched read. Unlike
-// ScatterReadTarget, adjacent entries do not imply contiguous source
-// bytes.
-struct FileRangeReadTarget {
-	void*                              data   = nullptr;
-	n_t                                offset = 0;
-	n_t                                size   = 0;
-	std::span<const ScatterReadTarget> scatter {};
-};
-
-using RangeReadTarget = FileRangeReadTarget;
-
 // A borrowed file handle or immutable byte span. Keep its backing storage alive
 // and immutable, without reallocating it, until the last read. An I/O failure
 // may leave partial data in the destination. All offsets and lengths are measured in bytes.
@@ -46,7 +27,6 @@ public:
 	[[nodiscard]] n_t Size() const;
 	void              ReadRange(void* dst, n_t offset, n_t size) const;
 	void              ReadRange(Buf& dst, n_t offset, n_t size) const;
-	void              ReadRanges(std::span<const RangeReadTarget> targets) const;
 
 private:
 	void                                            read_unchecked(void* dst, n_t offset, n_t size) const;
