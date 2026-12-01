@@ -17,7 +17,9 @@
 #include "fls/reader/segment.hpp"
 #include "fls/reader/table_reader.hpp"
 #include "fls/std/filesystem.hpp" // for path
-#include "fls/std/vector.hpp"     // for vector
+#include "fls/std/span.hpp"
+#include "fls/std/vector.hpp" // for vector
+#include "fls/table/memory_table.hpp"
 #include "fls/table/rowgroup.hpp" // for Rowgroup
 #include "fls/table/table.hpp"    // for Reader
 
@@ -70,6 +72,9 @@ public:
 public:
 	/// READ CSV
 	Connection& read_csv(const path& dir_path);
+	// Copies each column. With no layout, the configured vector count determines the group size.
+	// Explicit sizes override that grouping and must be positive and sum to the row count.
+	Connection& read_memory(span<const MemoryColumn> columns, span<const n_t> rowgroup_sizes = {});
 	/// READ CSV
 	Connection& read_json(const path& dir_path);
 	///! read a fls file return a reader
