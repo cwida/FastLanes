@@ -10,22 +10,34 @@
 #include "fls/cor/prm/fsst/fsst.h"
 #include "fls/cor/prm/fsst/libfsst.hpp"
 #include "fls/table/rowgroup.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <cstring> // for memcpy
 
 namespace fastlanes {
 
+namespace {
+fsst_encoder_t* train_fsst(n_t n_vals, len_t* lengths, uint8_t** strings) {
+	// An all-empty column has no training bytes. Train a valid header on one
+	// private byte; compression still receives the original zero lengths.
+	if (std::none_of(lengths, lengths + n_vals, [](len_t length) { return length != 0; })) {
+		uint8_t byte {};
+		auto*   sample = &byte;
+		len_t   length = 1;
+		return fsst_create(1, &length, &sample, CFG::FSST::NULL_TERMINATED);
+	}
+	return fsst_create(n_vals, lengths, strings, CFG::FSST::NULL_TERMINATED);
+}
+} // namespace
+
 fsst_encoder_t* fsst_helper::make_fsst(const FlsStrColumnView& col) {
 	const auto n_vals = col.n_tuples;
 
-	return fsst_create(n_vals, col.fsst_length_ptr, col.fsst_string_p, CFG::FSST::NULL_TERMINATED);
+	return train_fsst(n_vals, col.fsst_length_ptr, col.fsst_string_p);
 }
 
 fsst_encoder_t* fsst_helper::make_fsst(n_t n_vals, Buf& length_buf, Buf& string_p_buf) {
-	auto* lengths_p = reinterpret_cast<len_t*>(length_buf.data());
-	auto* strings_p = reinterpret_cast<uint8_t**>(string_p_buf.data());
-
-	return fsst_create(n_vals, lengths_p, strings_p, CFG::FSST::NULL_TERMINATED);
+	return train_fsst(n_vals, length_buf.mutable_data<len_t>(), string_p_buf.mutable_data<uint8_t*>());
 }
 
 inline uint64_t fsst_unaligned_load(u8 const* v) {

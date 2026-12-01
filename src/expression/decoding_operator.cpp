@@ -100,10 +100,10 @@ dec_constant_opr<PT>::dec_constant_opr(const ColumnView& column_view) {
 }
 
 dec_constant_str_opr::dec_constant_str_opr(const ColumnView& column_view) {
-	bytes.resize(column_view.column_descriptor.max()->binary_data()->size());
-	memcpy(bytes.data(),
-	       column_view.column_descriptor.max()->binary_data()->data(),
-	       column_view.column_descriptor.max()->binary_data()->size());
+	// FlatBuffers omits empty vectors when packing native descriptors.
+	if (const auto* data = column_view.column_descriptor.max()->binary_data()) {
+		bytes.assign(data->begin(), data->end());
+	}
 };
 
 template struct dec_constant_opr<i64_pt>;

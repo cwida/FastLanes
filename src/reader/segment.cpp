@@ -111,14 +111,16 @@ Segment::Segment()
 }
 
 void Segment::Flush(const void* data_p, const n_t size) {
-	FLS_ASSERT_NOT_NULL_POINTER(data_p)
 	FLS_ASSERT_NOT_NULL_POINTER(buf.get())
 
 	if (!persistent) {
 		return;
 	}
 
-	buf->Append(data_p, size);
+	if (size != 0) {
+		FLS_ASSERT_NOT_NULL_POINTER(data_p)
+		buf->Append(data_p, size);
+	}
 	flush_entrypoint(size);
 }
 

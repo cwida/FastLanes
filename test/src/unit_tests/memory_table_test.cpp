@@ -47,6 +47,52 @@ TEST(MemoryTable, ForcedSchemaCannotBypassUnsignedRangeCheck) {
 	EXPECT_EQ(&connection.get_table(), previous);
 }
 
+TEST(MemoryTable, EmptyStringsRoundTrip) {
+	using Token = fastlanes::OperatorToken;
+	const std::vector<std::vector<std::string>> inputs {
+	    {{""}}, {"", "", ""}, {"one", "", "three", ""}, {"", "", "abc", ""}};
+	for (const auto& values : inputs) {
+		for (const auto token : {Token::EXP_UNCOMPRESSED_STR,
+		                         Token::EXP_FSST,
+		                         Token::EXP_FSST12,
+		                         Token::EXP_FSST_DICT_STR_FFOR_U08,
+		                         Token::EXP_FSST12_DICT_STR_FFOR_U08}) {
+			for (const bool force : {false, true}) {
+				SCOPED_TRACE(::testing::Message() << "rows=" << values.size() << " token=" << static_cast<int>(token)
+				                                  << " forced=" << force);
+				const std::array<fastlanes::MemoryColumn, 1> columns {{{"text", std::span(values)}}};
+				std::vector<fastlanes::n_t>                  groups {values.size()};
+				if (values.size() > 1) {
+					groups = {1, values.size() - 1};
+				}
+				const auto path =
+				    std::filesystem::temp_directory_path() /
+				    ("fls-empty-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+				     ".fls");
+				fastlanes::Connection writer;
+				if (force) {
+					writer.force_schema({token});
+				}
+				writer.inline_footer().read_memory(columns, groups).to_fls(path);
+				fastlanes::Connection reader;
+				auto                  table = reader.read_fls(path)->materialize();
+				size_t                row   = 0;
+				for (const auto& group : table->m_rowgroups) {
+					auto& column = *std::get<fastlanes::up<fastlanes::FLSStrColumn>>(group->internal_rowgroup.front());
+					for (size_t i = 0; i < group->n_tup; ++i) {
+						ASSERT_LT(row, values.size());
+						EXPECT_EQ(std::string(reinterpret_cast<const char*>(column.str_p_arr[i]), column.length_arr[i]),
+						          values[row++]);
+						EXPECT_TRUE(column.null_map_arr.empty() || !column.null_map_arr[i]);
+					}
+				}
+				EXPECT_EQ(row, values.size());
+				std::filesystem::remove(path);
+			}
+		}
+	}
+}
+
 TEST(MemoryTable, AcceptsUint16Columns) {
 	const std::array<uint16_t, 3>                values {0, 1024, 65535};
 	const std::array<fastlanes::MemoryColumn, 1> columns {

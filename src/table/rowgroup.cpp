@@ -206,21 +206,25 @@ struct finalize_visitor {
 	}
 
 	void operator()(up<FLSStrColumn>& str_col) const {
+		// Zero-length views still need a valid address, including at the end of a column.
+		static uint8_t empty_string_storage {};
 		str_col->str_p_arr.resize(str_col->length_arr.size());
 		len_t cur_offset = 0;
 		for (idx_t val_idx {0}; val_idx < str_col->length_arr.size(); ++val_idx) {
 			// set pointer into byte array
-			str_col->str_p_arr[val_idx] = &str_col->byte_arr[cur_offset];
+			str_col->str_p_arr[val_idx] =
+			    str_col->byte_arr.empty() ? &empty_string_storage : str_col->byte_arr.data() + cur_offset;
 
 			// construct fls_string_t in‐place, no temporary
-			str_col->fls_str_arr.emplace_back(&str_col->byte_arr[cur_offset], str_col->length_arr[val_idx]);
+			str_col->fls_str_arr.emplace_back(str_col->str_p_arr[val_idx], str_col->length_arr[val_idx]);
 
 			cur_offset += str_col->length_arr[val_idx];
 		}
 		str_col->fsst_str_p_arr.resize(str_col->fsst_length_arr.size());
 		cur_offset = 0;
 		for (idx_t val_idx {0}; val_idx < str_col->fsst_length_arr.size(); ++val_idx) {
-			str_col->fsst_str_p_arr[val_idx] = (&str_col->fsst_byte_arr[cur_offset]);
+			str_col->fsst_str_p_arr[val_idx] =
+			    str_col->fsst_byte_arr.empty() ? &empty_string_storage : str_col->fsst_byte_arr.data() + cur_offset;
 
 			cur_offset += str_col->fsst_length_arr[val_idx];
 		}
