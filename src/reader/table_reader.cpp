@@ -12,6 +12,7 @@
 #include "fls/footer/table_descriptor.hpp"
 #include "fls/footer/table_descriptor_generated.h"
 #include "fls/io/file.hpp"
+#include "fls/io/read_source.hpp"
 #include "fls/reader/rowgroup_reader.hpp"
 #include "fls/std/filesystem.hpp"
 #include "fls/std/string.hpp"
