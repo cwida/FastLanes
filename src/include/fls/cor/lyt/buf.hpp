@@ -13,9 +13,9 @@
 namespace fastlanes {
 class FLS_API Buf {
 public:
-	// fixed size buffer;
+	/// Construct with the default initial capacity.
 	explicit Buf();
-	// variable size buffer;
+	/// Construct with the specified initial capacity.
 	explicit Buf(n_t capacity); //
 	~Buf();                     //
 public:
@@ -58,6 +58,8 @@ public:
 
 private:
 	void init();
+	void ensure_space(n_t size);
+	n_t  m_borrowed_capacity = 0;
 
 private:
 	/// capacity
