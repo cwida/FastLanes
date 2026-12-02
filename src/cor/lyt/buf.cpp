@@ -127,8 +127,9 @@ void Buf::Reserve() { /**/
 }
 
 void Buf::Swap(const Buf& a_buf) {
-	m_active_p = a_buf.m_active_p;
-	m_off      = a_buf.m_off;
+	m_borrowed_capacity = a_buf.Capacity();
+	m_active_p          = a_buf.m_active_p;
+	m_off               = a_buf.m_off;
 }
 
 void Buf::UnsafeAdvance(const n_t byte_c) {
@@ -178,8 +179,9 @@ void Buf::Reset() {
 
 void Buf::Swap(uint8_t* p) {
 	/**/
-	m_active_p = p;
-	m_off      = 0;
+	m_borrowed_capacity = m_capacity;
+	m_active_p          = p;
+	m_off               = 0;
 }
 
 void Buf::Resize(const sz_t new_sz) {
@@ -213,7 +215,7 @@ span<std::byte> Buf::Span() const {
 
 sz_t Buf::Capacity() const {
 	/**/
-	return m_capacity;
+	return m_active_p == m_owned_p ? m_capacity : m_borrowed_capacity;
 }
 
 void Buf::Clone(const Buf& a_buf) {

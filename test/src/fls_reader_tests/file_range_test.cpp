@@ -106,6 +106,21 @@ TEST(ReadSourceTest, FileAndMemoryShareCheckedRangeContract) {
 		EXPECT_THROW(source.ReadRange(borrowed, 0, 5), std::runtime_error);
 		EXPECT_EQ(guards.front(), 9U);
 		EXPECT_EQ(guards.back(), 7U);
+
+		Buf   view(8);
+		auto* owned_data = view.data();
+		view.Swap(borrowed);
+		ASSERT_EQ(view.Capacity(), borrowed.Capacity());
+		source.ReadRange(view, 1, 4);
+		EXPECT_THROW(source.ReadRange(view, 0, 5), std::runtime_error);
+		EXPECT_EQ(view.Size(), 4U);
+		EXPECT_EQ(view.data(), guards.data() + 1);
+		EXPECT_EQ(std::memcmp(guards.data() + 1, bytes.data() + 1, 4), 0);
+		EXPECT_EQ(guards.front(), 9U);
+		EXPECT_EQ(guards.back(), 7U);
+		view.Reset();
+		EXPECT_EQ(view.Capacity(), 8U);
+		EXPECT_EQ(view.data(), owned_data);
 	}
 }
 
