@@ -187,7 +187,7 @@ void Buf::Resize(const sz_t new_sz) {
 	FLS_ASSERT_CORRECT_SZ(new_sz)
 
 	if (m_owned_p != m_active_p) {
-		throw std::runtime_error("Buffer is already swapped, swapped buffer can be resized.");
+		throw std::runtime_error("cannot resize a borrowed buffer");
 	}
 	if (new_sz <= m_capacity) {
 		return;

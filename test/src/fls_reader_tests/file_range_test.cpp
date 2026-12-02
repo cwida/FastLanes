@@ -4,8 +4,11 @@
 // test/src/fls_reader_tests/file_range_test.cpp
 // ────────────────────────────────────────────────────────
 #include "data/test.hpp"
+#include "flatbuffers/flatbuffer_builder.h"
+#include "flatbuffers/verifier.h"
 #include "fls/connection.hpp"
 #include "fls/cor/lyt/buf.hpp"
+#include "fls/footer/table_descriptor.hpp"
 #include "fls/io/io.hpp"
 #include "fls/io/read_source.hpp"
 #include <array>
@@ -17,9 +20,29 @@
 #include <limits>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace fastlanes {
+
+TEST(ReadSourceTest, VerifiesDescriptorsBeyondTheDefaultTableBudget) {
+	flatbuffers::FlatBufferBuilder                       builder;
+	std::vector<flatbuffers::Offset<RowgroupDescriptor>> groups;
+	const auto                                           count = flatbuffers::Verifier::Options {}.max_tables;
+	groups.reserve(count);
+	for (size_t i = 0; i < count; ++i) {
+		groups.push_back(CreateRowgroupDescriptor(builder));
+	}
+	builder.Finish(CreateTableDescriptor(builder, builder.CreateVector(groups)));
+	const auto*           data = builder.GetBufferPointer();
+	flatbuffers::Verifier default_verifier(data, builder.GetSize());
+	EXPECT_FALSE(VerifyTableDescriptorBuffer(default_verifier));
+	vector<uint8_t> bytes(data, data + builder.GetSize());
+	auto            handle = TableDescriptorHandle::FromBytes(bytes);
+	ASSERT_EQ(handle->m_rowgroup_descriptors()->size(), count);
+	bytes.at(0) = 0xff;
+	EXPECT_THROW(TableDescriptorHandle::FromBytes(std::move(bytes)), std::runtime_error);
+}
 
 TEST(ReadSourceTest, FileAndMemoryShareCheckedRangeContract) {
 	const path    filename(test_dataset::VALID_FLS);
