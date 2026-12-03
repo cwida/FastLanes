@@ -541,9 +541,7 @@ void cast_from_logical_to_physical(const Rowgroup& old_table, Rowgroup& new_tabl
 }
 
 struct rowgroup_equality_visitor {
-	explicit rowgroup_equality_visitor(const n_t logical_row_count)
-	    : logical_row_count(logical_row_count) {
-	}
+	n_t logical_row_count;
 
 	template <typename PT>
 	bool operator()(const up<TypedCol<PT>>& org_col, const up<TypedCol<PT>>& decoded_col) const {
@@ -572,9 +570,7 @@ struct rowgroup_equality_visitor {
 		}
 
 		for (idx_t col_idx {0}; col_idx < left->internal_rowgroup.size(); ++col_idx) {
-			const auto result = visit(rowgroup_equality_visitor {logical_row_count},
-			                          left->internal_rowgroup[col_idx],
-			                          right->internal_rowgroup[col_idx]);
+			const auto result = visit(*this, left->internal_rowgroup[col_idx], right->internal_rowgroup[col_idx]);
 
 			if (result == false) {
 				return false;
@@ -602,9 +598,9 @@ struct rowgroup_equality_visitor {
 		return true;
 	}
 
-	bool operator()(const auto& arg1, const auto& arg2) const {FLS_UNREACHABLE_WITH_TYPES(arg1, arg2)}
-
-	n_t logical_row_count;
+	bool operator()(const auto& arg1, const auto& arg2) const {
+		FLS_UNREACHABLE_WITH_TYPES(arg1, arg2)
+	}
 };
 
 RowgroupComparisonResult Rowgroup::operator==(const Rowgroup& other_rowgroup) const {

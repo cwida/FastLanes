@@ -7,6 +7,7 @@
 #define FLS_EXPRESSION_FSST_DICTIONARY_HPP
 
 #include "fls/common/alias.hpp"
+#include "fls/common/assert.hpp"
 #include "fls/common/bimap.hpp"
 #include "fls/cor/lyt/buf.hpp"
 #include <algorithm>
@@ -20,6 +21,10 @@ inline void prepare_fsst_dictionary(
     const BiMapFrequencyStr& dictionary, Buf& bytes, Buf& lengths, Buf& pointers, Buf& encoded, Buf& offsets) {
 	constexpr n_t max_offset = std::numeric_limits<ofs_t>::max();
 	const n_t     count      = dictionary.size();
+	FLS_ASSERT_FALSE(dictionary.empty())
+	if (count == 0) {
+		throw std::invalid_argument("FSST dictionary must contain at least one entry");
+	}
 	if (count > max_offset / sizeof(ofs_t)) {
 		throw std::overflow_error("FSST dictionary offsets exceed the FLS segment size");
 	}

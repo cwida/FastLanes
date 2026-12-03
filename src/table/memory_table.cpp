@@ -188,13 +188,15 @@ void assign_typed_column(Rowgroup&          rowgroup,
 }
 
 void append_string(FLSStrColumn& column, const string& value) {
+	static_assert(CFG::String::max_bytes_per_string <= std::numeric_limits<len_t>::max());
 	if (value.size() > CFG::String::max_bytes_per_string) {
 		std::ostringstream msg;
 		msg << "Memory string value has " << value.size() << " bytes; maximum is " << CFG::String::max_bytes_per_string;
 		throw std::runtime_error(msg.str());
 	}
-	if (value.size() > std::numeric_limits<len_t>::max()) {
-		throw std::runtime_error("Memory string value cannot be represented by the FastLanes length type");
+
+	if (column.byte_arr.size() > std::numeric_limits<ofs_t>::max() - value.size()) {
+		throw std::overflow_error("memory string column exceeds the rowgroup offset range");
 	}
 
 	column.ofs_arr.push_back(static_cast<ofs_t>(column.byte_arr.size()));

@@ -89,6 +89,7 @@ void Buf::ensure_space(n_t size) {
 	if (required > Capacity()) {
 		Resize(m_capacity > limit / 2 ? required : std::max(required, m_capacity * 2));
 	}
+	FLS_ASSERT_LE(required, Capacity())
 }
 
 template <typename PT>
@@ -131,6 +132,7 @@ void Buf::Append(const void* data_p, const n_t sz) {
 	} else {
 		ensure_space(sz);
 	}
+	FLS_ASSERT_NOT_NULL_POINTER(data_p)
 	std::memmove(m_active_p + m_off, data_p, sz);
 	m_off += sz;
 }
@@ -157,6 +159,8 @@ void Buf::UnsafeAdvance(const n_t byte_c) {
 }
 
 void Buf::Advance(const n_t byte_c) {
+	FLS_ASSERT_CORRECT_N(byte_c)
+
 	if (m_off > Capacity() || byte_c > Capacity() - m_off) {
 		throw std::length_error("advance exceeds buffer capacity");
 	}
