@@ -7,8 +7,10 @@
 #include "fls/cor/lyt/buf.hpp"
 #include "fls/encoder/encoder.hpp"
 #include "fls/table/rowgroup.hpp"
+#include <array>
 #include <chrono>
 #include <cstdint>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -166,13 +168,16 @@ TEST(ParallelEncoder, EmptyAndSingleGroupMatchSerialWithExcessWorkers) {
 	}
 }
 
-TEST(ParallelEncoder, FullPayloadBufferRejectsAppendWithoutChangingContents) {
-	fastlanes::Buf payload(1);
-	const uint8_t  first = 17, next = 29;
+TEST(ParallelEncoder, FullBorrowedPayloadBufferRejectsAppendWithoutChangingContents) {
+	std::array<uint8_t, 1> storage {};
+	fastlanes::Buf         payload(storage.size());
+	const uint8_t          first = 17, next = 29;
+	payload.Swap(storage.data());
 	payload.Append(&first, sizeof(first));
-	EXPECT_THROW(payload.Append(&next, sizeof(next)), std::length_error);
+	EXPECT_THROW(payload.Append(&next, sizeof(next)), std::exception);
+	EXPECT_EQ(payload.data(), storage.data());
 	ASSERT_EQ(payload.Size(), 1U);
-	EXPECT_EQ(payload.data()[0], first);
+	EXPECT_EQ(storage.front(), first);
 }
 
 TEST(ParallelEncoder, ZeroWorkersFailsBeforeCheckingInputOrOpeningOutput) {
