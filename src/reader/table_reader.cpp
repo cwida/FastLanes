@@ -29,10 +29,12 @@ namespace fastlanes {
 constexpr static auto const* TABLE_DESCRIPTOR_FILE_NAME {"table_descriptor.fbb"};
 
 up<RowgroupReader> TableReader::get_rowgroup_reader(const n_t rowgroup_idx) const {
-	const TableDescriptor* td     = m_table_descriptor_handle->Get();
-	const auto             fb_idx = static_cast<flatbuffers::uoffset_t>(rowgroup_idx);
-	const auto*            rg     = td->m_rowgroup_descriptors()->Get(fb_idx); // pointer to RowgroupDescriptor (table)
-	const auto             make_child = [&](const ReadSource& source) {
+	const auto* groups = m_table_descriptor_handle->Get()->m_rowgroup_descriptors();
+	if (!groups || rowgroup_idx >= groups->size()) {
+		throw std::out_of_range("rowgroup index out of range");
+	}
+	const auto* rg         = groups->Get(static_cast<flatbuffers::uoffset_t>(rowgroup_idx));
+	const auto  make_child = [&](const ReadSource& source) {
         auto child                = make_unique<RowgroupReader>(source, *rg, m_connection);
         child->m_descriptor_owner = m_table_descriptor_handle;
         return child;

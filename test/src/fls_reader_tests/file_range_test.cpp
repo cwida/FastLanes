@@ -204,7 +204,8 @@ TEST(ReadSourceTest, ChildOwnsPayloadAndDescriptorAfterBorrowedSourcesExpire) {
 		config.inline_footer         = inlined ? FLS_TRUE : FLS_FALSE;
 		Connection writer(config), reader;
 		writer.read_csv(csv_dir).to_fls(name);
-		auto               expected = reader.read_fls(name)->materialize();
+		auto               file_reader = reader.read_fls(name);
+		auto               expected    = file_reader->materialize();
 		up<RowgroupReader> child;
 		{
 			const auto data = bytes_from(name);
@@ -217,6 +218,10 @@ TEST(ReadSourceTest, ChildOwnsPayloadAndDescriptorAfterBorrowedSourcesExpire) {
 				EXPECT_THROW(reader.read_fls(source), std::invalid_argument);
 				const auto desc = bytes_from(temp.dir / "table_descriptor.fbb");
 				table           = reader.read_fls(source, ReadSource(std::as_bytes(std::span(desc))));
+			}
+			for (const auto* input : {file_reader.get(), table.get()}) {
+				EXPECT_THROW((void)input->get_rowgroup_reader(2), std::out_of_range);
+				EXPECT_THROW((void)(*input)[n_t {1} << 32], std::out_of_range);
 			}
 			auto from_memory = table->materialize();
 			EXPECT_TRUE((*expected == *from_memory).is_equal);
