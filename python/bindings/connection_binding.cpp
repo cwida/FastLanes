@@ -22,7 +22,7 @@ void bind_connection(py::module_& m) {
 	         "Write to fastlanes file format",
 	         py::return_value_policy::reference_internal)
 	    .def("read_fls",
-	         &fastlanes::Connection::read_fls,
+	         py::overload_cast<const fastlanes::path&>(&fastlanes::Connection::read_fls),
 	         py::arg("dir_path"),
 	         "Read a .fls file and return a FastLanes Reader",
 	         py::return_value_policy::move)

@@ -9,6 +9,7 @@
 #include "fls/api/api.hpp"
 #include "fls/common/alias.hpp" // n_t, up
 #include "fls/footer/table_descriptor_generated.h"
+#include "fls/io/read_source.hpp"
 #include "fls/std/filesystem.hpp" // path
 #include "fls/std/vector.hpp"     // fastlanes::vector alias
 #include <cstddef>
@@ -28,9 +29,11 @@ public:
 
 	// Read whole file and own the bytes.
 	static TableDescriptorHandle FromFile(const path& file_path, bool verify = true);
+	static TableDescriptorHandle FromSource(const ReadSource& source, bool verify = true);
 
 	// Read a slice [offset, offset+size) from file and own the bytes.
 	static TableDescriptorHandle FromFileSlice(const path& file_path, n_t offset, n_t size, bool verify = true);
+	static TableDescriptorHandle FromSourceSlice(const ReadSource& source, n_t offset, n_t size, bool verify = true);
 
 	// Pack native T -> bytes and expose a view.
 	static TableDescriptorHandle FromNative(const TableDescriptorT& native);

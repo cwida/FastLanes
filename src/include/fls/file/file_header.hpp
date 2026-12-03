@@ -6,8 +6,10 @@
 #ifndef FLS_FILE_FILE_HEADER_HPP
 #define FLS_FILE_FILE_HEADER_HPP
 
+#include "fls/api/api.hpp"
 #include "fls/common/alias.hpp"
 #include "fls/common/status.hpp"
+#include "fls/io/read_source.hpp"
 #include "fls/std/filesystem.hpp"
 
 namespace fastlanes {
@@ -29,10 +31,11 @@ public:
 
 static_assert(sizeof(Setting) == 8);
 
-class FileHeader {
+class FLS_API FileHeader {
 public:
 	static void   Write(const Connection& connection, const path& dir_path);
 	static Status Load(FileHeader& file_footer, const path& file_path);
+	static Status Load(FileHeader& file_footer, const ReadSource& source);
 
 public:
 	uint64_t magic_bytes;

@@ -38,6 +38,13 @@ Buf::Buf(const sz_t capacity)
 	init();
 }
 
+void Buf::SetSize(n_t size) {
+	if (size > Capacity()) {
+		throw std::length_error("buffer length exceeds capacity");
+	}
+	m_off = size;
+}
+
 void Buf::Rewind() {
 	/**/
 	this->Rewind(0);
@@ -120,8 +127,9 @@ void Buf::Reserve() { /**/
 }
 
 void Buf::Swap(const Buf& a_buf) {
-	m_active_p = a_buf.m_active_p;
-	m_off      = a_buf.m_off;
+	m_borrowed_capacity = a_buf.Capacity();
+	m_active_p          = a_buf.m_active_p;
+	m_off               = a_buf.m_off;
 }
 
 void Buf::UnsafeAdvance(const n_t byte_c) {
@@ -171,8 +179,9 @@ void Buf::Reset() {
 
 void Buf::Swap(uint8_t* p) {
 	/**/
-	m_active_p = p;
-	m_off      = 0;
+	m_borrowed_capacity = m_capacity;
+	m_active_p          = p;
+	m_off               = 0;
 }
 
 void Buf::Resize(const sz_t new_sz) {
@@ -180,7 +189,7 @@ void Buf::Resize(const sz_t new_sz) {
 	FLS_ASSERT_CORRECT_SZ(new_sz)
 
 	if (m_owned_p != m_active_p) {
-		throw std::runtime_error("Buffer is already swapped, swapped buffer can be resized.");
+		throw std::runtime_error("cannot resize a borrowed buffer");
 	}
 	if (new_sz <= m_capacity) {
 		return;
@@ -190,7 +199,9 @@ void Buf::Resize(const sz_t new_sz) {
 	ExternalMemory::Copy(tmp_p, m_owned_p, m_capacity);
 
 	delete[] m_owned_p;
-	m_owned_p = tmp_p;
+	m_owned_p  = tmp_p;
+	m_active_p = tmp_p;
+	m_capacity = new_sz;
 }
 
 sz_t Buf::Size() const {
@@ -204,7 +215,7 @@ span<std::byte> Buf::Span() const {
 
 sz_t Buf::Capacity() const {
 	/**/
-	return m_capacity;
+	return m_active_p == m_owned_p ? m_capacity : m_borrowed_capacity;
 }
 
 void Buf::Clone(const Buf& a_buf) {

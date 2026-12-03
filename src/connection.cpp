@@ -13,6 +13,8 @@
 #include "fls/flatbuffers/flatbuffers.hpp"
 #include "fls/footer/operator_token_generated.h"
 #include "fls/info.hpp"
+#include "fls/io/file.hpp"
+#include "fls/io/read_source.hpp"
 #include "fls/json/fls_json.hpp"       // for JSON
 #include "fls/reader/csv_reader.hpp"   // for CSVReader
 #include "fls/reader/json_reader.hpp"  // for JSONReader
@@ -26,7 +28,8 @@
 #include <algorithm>                   // for std::ranges::none_of
 #include <cstdint>                     // for uint64_t
 #include <filesystem>
-#include <memory>    // for std::make_unique, unique_ptr
+#include <memory> // for std::make_unique, unique_ptr
+#include <optional>
 #include <stdexcept> // for std::runtime_error
 
 namespace fastlanes {
@@ -56,6 +59,10 @@ up<TableReader> Connection::read_fls(const path& file_path) {
 
 	// init
 	return make_unique<TableReader>(file_path, *this);
+}
+
+up<TableReader> Connection::read_fls(ReadSource source, std::optional<ReadSource> external_descriptor) {
+	return make_unique<TableReader>(source, *this, external_descriptor);
 }
 
 void prepare_rowgroup(Rowgroup& rowgroup, const Config& config) {
@@ -141,8 +148,13 @@ Connection& Connection::to_fls(const path& file_path) {
 }
 
 Status Connection::verify_fls(const path& file_path) {
+	File file(file_path);
+	return verify_fls(ReadSource(file));
+}
+
+Status Connection::verify_fls(const ReadSource& source) {
 	FileHeader file_header {};
-	FileHeader::Load(file_header, file_path);
+	FileHeader::Load(file_header, source);
 
 	if (file_header.magic_bytes != Info::get_magic_bytes()) {
 		return Status::Error(Status::ErrorCode::ERR_5_INVALID_MAGIC_BYTES);
@@ -154,7 +166,7 @@ Status Connection::verify_fls(const path& file_path) {
 	}
 
 	FileFooter file_footer {};
-	FileFooter::Load(file_footer, file_path);
+	FileFooter::Load(file_footer, source);
 
 	if (file_footer.magic_bytes != Info::get_magic_bytes()) {
 		return Status::Error(Status::ErrorCode::ERR_5_INVALID_MAGIC_BYTES);
