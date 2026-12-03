@@ -106,20 +106,23 @@ Segment& Segment::operator=(Segment&&) noexcept = default;
 Segment::Segment()
     : persistent(true)
     , is_block_based(false) {
-	buf = make_unique<Buf>();
+	buf = make_unique<Buf>(64 * 1024);
 	//
 }
 
 void Segment::Flush(const void* data_p, const n_t size) {
-	FLS_ASSERT_NOT_NULL_POINTER(data_p)
 	FLS_ASSERT_NOT_NULL_POINTER(buf.get())
 
 	if (!persistent) {
 		return;
 	}
 
-	buf->Append(data_p, size);
-	flush_entrypoint(size);
+	const auto end = next_entrypoint(size);
+	if (size != 0) {
+		FLS_ASSERT_NOT_NULL_POINTER(data_p)
+		buf->Append(data_p, size);
+	}
+	entry_points.push_back(end);
 }
 
 void Segment::MakeTemporary() {
@@ -205,27 +208,24 @@ bool Segment::IsBlockBased() {
 	return is_block_based;
 }
 
-void Segment::flush_entrypoint(n_t size) {
-	FLS_ASSERT_LE(size, std::numeric_limits<entry_point_t>::max())
-	auto downcasted_size = static_cast<entry_point_t>(size);
-	//
-	if (entry_points.empty()) {
-		entry_points.push_back(downcasted_size);
-		return;
+entry_point_t Segment::next_entrypoint(n_t size) const {
+	const entry_point_t start = entry_points.empty() ? 0 : entry_points.back();
+	if (size > std::numeric_limits<entry_point_t>::max() - start) {
+		throw std::overflow_error("segment offset exceeds the FLS entry point range");
 	}
-
-	//
-	const auto prev_offset = entry_points.back();
-	const auto curr_offset = prev_offset + downcasted_size;
-	entry_points.push_back(curr_offset);
+	return start + static_cast<entry_point_t>(size);
 }
 
 template <typename PT>
 PT* Segment::GetFixedSizeArray(const n_t length) {
+	if (length > std::numeric_limits<entry_point_t>::max() / sizeof(PT)) {
+		throw std::overflow_error("segment array exceeds the FLS entry point range");
+	}
 	const auto size = length * sizeof(PT);
-	flush_entrypoint(size);
-
-	return buf->GetFixedSizeArray<PT>(size);
+	const auto end  = next_entrypoint(size);
+	auto*      data = buf->GetFixedSizeArray<PT>(size);
+	entry_points.push_back(end);
+	return data;
 }
 
 template i64_pt* Segment::GetFixedSizeArray<i64_pt>(n_t length);

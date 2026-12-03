@@ -8,7 +8,7 @@
 #include "fls/common/alias.hpp" // for make_unique<>
 #include "fls/common/assert.hpp"
 #include "fls/common/common.hpp"
-#include "fls/common/string.hpp"
+#include "fls/cor/lyt/buf.hpp"
 #include "fls/cor/prm/fsst12/fsst12.h"
 #include "fls/expression/data_type.hpp"
 #include "fls/expression/decoding_operator.hpp"
@@ -19,9 +19,12 @@
 #include "fls/reader/segment.hpp"
 #include "fls/std/vector.hpp"
 #include "fls/table/rowgroup.hpp"
+#include "fsst_dictionary.hpp"
 #include <algorithm> // for std::max
 #include <cstddef>   // for size_t
 #include <cstdint>
+#include <memory>
+#include <stdexcept>
 #include <utility> // for std::move
 #include <variant> // for std::monostate
 
@@ -60,11 +63,11 @@ enc_fsst12_dict_opr::enc_fsst12_dict_opr(const PhysicalExpr& expr,
 	fsst12_bytes_segment->MakeBlockBased();
 	fsst12_offset_segment = make_unique<Segment>();
 	fsst12_offset_segment->MakeBlockBased();
-	length_buf       = make_unique<Buf>();
-	bytes_buf        = make_unique<Buf>();
-	string_p_buf     = make_unique<Buf>();
-	fsst12_bytes_buf = make_unique<Buf>();
-	out_offset_buf   = make_unique<Buf>();
+	length_buf       = make_unique<Buf>(0);
+	bytes_buf        = make_unique<Buf>(0);
+	string_p_buf     = make_unique<Buf>(0);
+	fsst12_bytes_buf = make_unique<Buf>(0);
+	out_offset_buf   = make_unique<Buf>(0);
 
 	auto& [operator_tokens, operand_tokens] = *column_descriptor.encoding_rpn;
 	operand_tokens.emplace_back(state.cur_operand++);
@@ -85,29 +88,18 @@ void enc_fsst12_dict_opr::MoveSegments(vector<up<Segment>>& segments) {
 }
 
 void enc_fsst12_dict_opr::Finalize() {
-	// init
-	[[maybe_unused]] const auto& bimap     = col_view.stats.bimap;
-	[[maybe_unused]] const auto& string_ps = col_view.string_p;
-
-	const auto n_dict_vals = bimap.size();
-
-	FLS_ASSERT_FALSE(bimap.empty())
-
-	for (n_t dict_value_idx {0}; dict_value_idx < bimap.size(); dict_value_idx++) {
-		const fls_string_t& current_fls_string = bimap.get_key(dict_value_idx);
-		bytes_buf->Append(current_fls_string.p, current_fls_string.length);
-		length_buf->Append(&current_fls_string.length, sizeof(ofs_t));
-		uint8_t* string_p = bytes_buf->end() - current_fls_string.length;
-		string_p_buf->Append(&string_p, sizeof(uint8_t*));
-	}
+	const auto& dictionary  = col_view.stats.bimap;
+	const auto  n_dict_vals = dictionary.size();
+	prepare_fsst_dictionary(dictionary, *bytes_buf, *length_buf, *string_p_buf, *fsst12_bytes_buf, *out_offset_buf);
 
 	// fsst12 header
-	auto*      fsst12_encoder_p = fsst12_helper::make_fsst12(n_dict_vals, *length_buf, *string_p_buf);
-	const auto size             = fsst12_export(fsst12_encoder_p, fsst12_header);
+	std::unique_ptr<fsst12_encoder_t, decltype(&fsst12_destroy)> encoder(
+	    fsst12_helper::make_fsst12(n_dict_vals, *length_buf, *string_p_buf), &fsst12_destroy);
+	const auto size = fsst12_export(encoder.get(), fsst12_header);
 	fsst12_header_segment->Flush(fsst12_header, size);
 
 	// encode
-	const auto n_encoded_vals = fsst12_helper::fsst12_compress(fsst12_encoder_p,
+	const auto n_encoded_vals = fsst12_helper::fsst12_compress(encoder.get(),
 	                                                           n_dict_vals,
 	                                                           length_buf->mutable_data<len_t>(),
 	                                                           string_p_buf->mutable_data<uint8_t*>(),
@@ -115,13 +107,13 @@ void enc_fsst12_dict_opr::Finalize() {
 	                                                           fsst12_bytes_buf->mutable_data<uint8_t>(),
 	                                                           out_offset_buf->mutable_data<ofs_t>());
 
-	FLS_ASSERT_E(n_encoded_vals, n_dict_vals)
+	if (n_encoded_vals != n_dict_vals) {
+		throw std::length_error("compressed dictionary exceeds the FLS segment size");
+	}
 
 	const auto encoded_size = out_offset_buf->mutable_data<ofs_t>()[n_encoded_vals];
 	fsst12_bytes_segment->Flush(fsst12_bytes_buf->data(), encoded_size);
 	fsst12_offset_segment->Flush(out_offset_buf->data() + sizeof(len_t), sizeof(len_t) * (n_encoded_vals));
-
-	fsst12_destroy(fsst12_encoder_p);
 }
 
 template <typename INDEX_PT>

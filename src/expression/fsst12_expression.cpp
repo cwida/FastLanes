@@ -37,7 +37,7 @@ enc_fsst12_opr::enc_fsst12_opr(const PhysicalExpr& expr,
     , fsst12_encoder_p(fsst12_helper::make_fsst12(str_col_view)) {
 	auto& [operator_tokens, operand_tokens] = *column_descriptor.encoding_rpn;
 
-	fsst12_bytes.resize(str_col_view.stats.maximum_n_bytes_p_value * CFG::VEC_SZ * 4);
+	fsst12_bytes.resize(str_col_view.stats.maximum_n_bytes_p_value * CFG::VEC_SZ * 4 + 8);
 
 	fsst12_header_segment = make_unique<Segment>();
 	fsst12_header_segment->MakeBlockBased();
@@ -97,7 +97,8 @@ struct FSST12ExprVisitor {
 		this_opr.offset_arr = opr->data;
 	}
 	void operator()(const sp<dec_rsum_opr<ofs_t>>& opr) {
-		this_opr.offset_arr = opr->idxs;
+		this_opr.offset_arr         = opr->idxs;
+		this_opr.transposed_offsets = true;
 	}
 	void operator()(std::monostate& arg) {
 		FLS_UNREACHABLE_WITH_TYPE(arg);
@@ -138,22 +139,16 @@ void dec_fsst12_opr::Decode(vector<uint8_t>& byte_arr_vec, vector<ofs_t>& length
 
 	FLS_ASSERT_NOT_NULL_POINTER(length_pointer)
 
-	for (n_t i {0}; i < CFG::VEC_SZ; ++i) {
+	const auto* offsets = offset_arr;
+	if (transposed_offsets) {
 		generated::untranspose::fallback::scalar::untranspose_i(offset_arr, untrasposed_offset);
-
-		len_t encoded_size {0};
-		ofs_t offset {0};
-
-		if (i == 0) {
-			encoded_size = untrasposed_offset[0];
-		} else {
-			offset                 = untrasposed_offset[i - 1];
-			const auto offset_next = untrasposed_offset[i];
-			encoded_size           = offset_next - offset;
-		}
-
-		const auto decoded_size = static_cast<ofs_t>(fsst12_decompress(
-		    &fsst12_decoder, encoded_size, in_byte_arr, CFG::String::max_bytes_per_string, tmp_string.data()));
+		offsets = untrasposed_offset;
+	}
+	for (n_t i = 0; i < CFG::VEC_SZ; ++i) {
+		const ofs_t start        = i == 0 ? 0 : offsets[i - 1];
+		const ofs_t encoded_size = offsets[i] - start;
+		const auto  decoded_size = static_cast<ofs_t>(fsst12_decompress(
+            &fsst12_decoder, encoded_size, in_byte_arr, CFG::String::max_bytes_per_string, tmp_string.data()));
 
 		FLS_ASSERT_L(decoded_size, tmp_string.capacity())
 

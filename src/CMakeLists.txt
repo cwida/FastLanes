@@ -1,3 +1,8 @@
+# ────────────────────────────────────────────────────────
+# |                      FastLanes                       |
+# ────────────────────────────────────────────────────────
+# src/CMakeLists.txt
+# ────────────────────────────────────────────────────────
 ###########################################################################
 # Usage in sub-directories (example)
 ###########################################################################
@@ -12,6 +17,7 @@
 # 1. Public-header interface target
 ###########################################################################
 add_library(fls_headers INTERFACE)
+target_compile_definitions(fls_headers INTERFACE ALP_N_VECTORS_PER_ROWGROUP=64)
 
 target_include_directories(fls_headers
         INTERFACE

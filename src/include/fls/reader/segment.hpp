@@ -96,7 +96,7 @@ public:
 	bool IsBlockBased();
 
 private:
-	void flush_entrypoint(n_t size);
+	entry_point_t next_entrypoint(n_t size) const;
 
 public:
 	bool                  persistent;
