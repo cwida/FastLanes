@@ -4,6 +4,7 @@
 // test/src/unit_tests/parallel_encoder_test.cpp
 // ────────────────────────────────────────────────────────
 #include "fls/connection.hpp"
+#include "fls/cor/lyt/buf.hpp"
 #include "fls/encoder/encoder.hpp"
 #include "fls/table/rowgroup.hpp"
 #include <chrono>
@@ -163,6 +164,15 @@ TEST(ParallelEncoder, EmptyAndSingleGroupMatchSerialWithExcessWorkers) {
 		write_csv(input, parallel, 8, true);
 		EXPECT_EQ(read_bytes(parallel), read_bytes(serial));
 	}
+}
+
+TEST(ParallelEncoder, FullPayloadBufferRejectsAppendWithoutChangingContents) {
+	fastlanes::Buf payload(1);
+	const uint8_t  first = 17, next = 29;
+	payload.Append(&first, sizeof(first));
+	EXPECT_THROW(payload.Append(&next, sizeof(next)), std::length_error);
+	ASSERT_EQ(payload.Size(), 1U);
+	EXPECT_EQ(payload.data()[0], first);
 }
 
 TEST(ParallelEncoder, ZeroWorkersFailsBeforeCheckingInputOrOpeningOutput) {

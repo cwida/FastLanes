@@ -27,6 +27,10 @@ target_link_libraries(unit_test
         fls_alp_primitive
         msvc_heap_guard
 )
+if (FLS_BUILD_SHARED_LIBS)
+    # The ALP scratch test links the primitive directly and needs its private assertion helpers.
+    target_sources(unit_test PRIVATE "${FastLanes_SOURCE_DIR}/src/common/assert.cpp")
+endif ()
 fls_msvc_test_setup(unit_test)
 
 fls_enable_sanitizers(unit_test)
