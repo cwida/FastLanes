@@ -107,6 +107,13 @@ Connection& Connection::spell() {
 }
 
 Connection& Connection::to_fls(const path& file_path) {
+	return to_fls(file_path, 1);
+}
+
+Connection& Connection::to_fls(const path& file_path, n_t worker_count) {
+	if (worker_count == 0) {
+		throw std::invalid_argument("worker_count must be positive");
+	}
 	if (exists(file_path)) {
 		throw std::runtime_error("Fastlanes file already exists at: " + file_path.string());
 	}
@@ -126,7 +133,7 @@ Connection& Connection::to_fls(const path& file_path) {
 	FileHeader::Write(*this, file_path);
 
 	// encode
-	Encoder::encode(*this, file_path);
+	Encoder::encode(*this, file_path, worker_count);
 
 	if (m_config->enable_verbose) {
 		fs::path json_file = file_path;

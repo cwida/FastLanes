@@ -101,11 +101,10 @@ const PT* Buf::data() {
 void Buf::Append(const void* data_p, const n_t sz) {
 	/**/
 	FLS_ASSERT_NOT_NULL_POINTER(data_p)
-	FLS_ASSERT_LE(m_off + sz, m_capacity)
-
-	if (m_off + sz > m_capacity) {
-		FLS_ABORT("NOT ENOUGH SPACE!")
+	if (m_off > m_capacity || sz > m_capacity - m_off) {
+		throw std::length_error("buffer capacity exceeded");
 	}
+	FLS_ASSERT_LE(m_off + sz, m_capacity)
 
 	std::memcpy(m_active_p + m_off, data_p, sz);
 	m_off += sz;

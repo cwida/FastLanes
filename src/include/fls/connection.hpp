@@ -78,6 +78,8 @@ public:
 	Connection& spell();
 	///!
 	Connection& to_fls(const path& dir_path);
+	/// Encode with up to worker_count workers for this write. Zero is invalid.
+	Connection& to_fls(const path& dir_path, n_t worker_count);
 	//
 	Status verify_fls(const path& file_path);
 
